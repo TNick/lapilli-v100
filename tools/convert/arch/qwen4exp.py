@@ -46,6 +46,22 @@ class Qwen4Exp(Arch):
     def native(self, name, type_name):
         return self.form_of(name) is None or (re.fullmatch(r"blk\.\d+\.ple_key\.weight", name) is not None and type_name in NATIVE_PLE_KEY)
 
+    def mtp_layers(self, kv):
+        n = int(kv["qwen4exp.block_count"])
+        k = int(kv.get("qwen4exp.nextn_predict_layers", 0))
+        return list(range(n - k, n)) if k else []
+
+    def check(self, kv, own):
+        from model_sections import ConvertError
+        n = int(kv["qwen4exp.block_count"])
+        k = int(kv.get("qwen4exp.nextn_predict_layers", 0))
+        if k < 0 or k >= n:
+            raise ConvertError(f"qwen4exp.nextn_predict_layers is {k} of {n} blocks")
+        main = n - k
+        interval = int(kv.get("qwen4exp.full_attention_interval", 0))
+        if interval <= 0 or main % interval:
+            raise ConvertError(f"the main layer count {main} is not whole groups of {interval}")
+
     def split_source(self, model, kv):
         """llama.cpp's converter writes the matmuls that read one input as one weight [a | b] (rows of a, then rows of b) when the
         checkpoint is not pre-quantized: `attn_qkv_gate`, `ssm_beta_alpha`, `hc_attn_down_inject`, `hc_ffn_down_inject`. The pack

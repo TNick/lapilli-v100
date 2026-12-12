@@ -64,6 +64,28 @@ class SplitMergedTest(unittest.TestCase):
         self.assertEqual(set(self.split(t)), {"blk.0.attn_qkv.weight", "blk.0.attn_gate.weight"})
 
 
+class MtpMetadataTest(unittest.TestCase):
+    def test_last_block_is_the_single_mtp_layer(self):
+        arch = A.for_architecture("qwen4exp")
+        kv = {"qwen4exp.block_count": 41, "qwen4exp.nextn_predict_layers": 1,
+              "qwen4exp.full_attention_interval": 4}
+        arch.check(kv, {})
+        self.assertEqual(arch.mtp_layers(kv), [40])
+
+    def test_forty_one_main_layers_are_refused(self):
+        arch = A.for_architecture("qwen4exp")
+        kv = {"qwen4exp.block_count": 41, "qwen4exp.nextn_predict_layers": 0,
+              "qwen4exp.full_attention_interval": 4}
+        with self.assertRaises(S.ConvertError):
+            arch.check(kv, {})
+
+    def test_official_forty_layer_pack_has_no_mtp(self):
+        arch = A.for_architecture("qwen4exp")
+        kv = {"qwen4exp.block_count": 40, "qwen4exp.nextn_predict_layers": 0,
+              "qwen4exp.full_attention_interval": 4}
+        arch.check(kv, {})
+        self.assertEqual(arch.mtp_layers(kv), [])
+
 @unittest.skipUnless(os.environ.get("BASALT_QWEN4_GGUF_DIR"), "set BASALT_QWEN4_GGUF_DIR to convert llama.cpp's tiny Qwen4 GGUFs")
 class TinyGgufTest(unittest.TestCase):
     def convert(self, kind):

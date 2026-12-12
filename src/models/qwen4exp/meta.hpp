@@ -102,6 +102,12 @@ inline std::string geometry_from_meta(const Meta& g, core::ModelGeometry& out) {
             refused += std::string(refused.empty() ? "" : "; ") + "qwen4exp.attention.compress_ratios = " +
                        std::to_string(out.idx_block) + ", the kernels are built for " + std::to_string(built.idx_block);
     }
+    if (const MetaValue* v = g.get("qwen4exp.nextn_predict_layers")) {
+        const int64_t nextn = (int64_t) v->u;
+        if (nextn < 0 || nextn >= out.n_layers)
+            refused += std::string(refused.empty() ? "" : "; ") + "invalid qwen4exp.nextn_predict_layers";
+        else out.n_layers -= nextn;
+    }
     // the router and GDN gate knobs (a pack that leaves them out is Flash-Next's: renormalised weights, sigmoid gate)
     if (const MetaValue* v = g.get("qwen4exp.expert_weights_norm")) out.norm_topk = v->u != 0;
     if (const MetaValue* v = g.get("qwen4exp.ssm.output_gate_activation")) {
