@@ -219,7 +219,6 @@ __device__ __forceinline__ float load_idx_k_elem(const uint8_t* cache, size_t ce
     return kE2M1[nib] * sc;
 }
 
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 800
 // Fast shared-Q, warp-per-key Lightning Indexer scorer for idx_dim == 128 && idx_heads <= 64 (pre-Ampere fallback).
 __global__ void dsa_indexer_score_fast128_kernel(const float* __restrict__ iq, const float* __restrict__ iweights,
                                                  const uint8_t* __restrict__ idx_k_cache, const int32_t* __restrict__ pos,
@@ -291,7 +290,6 @@ __global__ void dsa_indexer_score_fast128_kernel(const float* __restrict__ iq, c
         if (lane == 0) out_s[j] = total;
     }
 }
-#endif
 
 #if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 800
 
