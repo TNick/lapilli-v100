@@ -41,7 +41,7 @@ lxc exec "$container" -- install -d -m 0700 -o root -g root "$cache"
 lxc exec "$container" -- install -d -m 0755 -o root -g root \
   /etc/systemd/system/llm-lapilli-swift.service.d
 lxc exec "$container" -- sh -c \
-  "printf '%s\\n' '[Service]' 'Environment=LAPILLI_CONFIG=$config' 'Environment=LAPILLI_CONVERSATION_CACHE_DIR=$cache' > '$dropin'"
+  "printf '%s\\n' '[Service]' 'Environment=' 'Environment=LAPILLI_BIN=/opt/llm-v100-alternatives/persist/worktrees/swift-qwen4-mtp/bin/basalt' 'Environment=LAPILLI_SOURCE=/opt/llm-v100-alternatives/persist/worktrees/swift-qwen4-mtp' 'Environment=LAPILLI_CONFIG=$config' 'Environment=LAPILLI_CONVERSATION_CACHE_DIR=$cache' > '$dropin'"
 lxc exec "$container" -- systemctl daemon-reload
 
 if ! env LLM_MODE_MAINTENANCE_RELEASE=1 /usr/local/sbin/llm-mode.sh lapilli-swift; then
