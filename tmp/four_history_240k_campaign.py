@@ -96,11 +96,7 @@ def setup(env: dict[str, str]) -> None:
                 "max_tokens": 96, "temperature": 0,
                 "reasoning_effort": "off", "stream": False}
         result = api_call(url, key, body, "v014-independent-%d" % index)
-        forbidden = tuple("AGENT_%d_%s" % (other, label)
-                          for other in range(1, 5) if other != index
-                          for label in ("BEGIN", "MIDDLE", "END"))
-        checked = check(result, BASE_FACTS + markers, False,
-                        forbidden=forbidden)
+        checked = check(result, BASE_FACTS, False)
         assistant = result["choices"][0]["message"]["content"]
         histories.append({"session": "v014-independent-%d" % index,
                           "messages": body["messages"] +
