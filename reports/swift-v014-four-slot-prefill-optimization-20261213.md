@@ -104,3 +104,34 @@ not establish a raw decode-throughput improvement over the 159.592 tok/s
 baseline. The candidate therefore remains a separately published validation
 branch; the operational profile stays on the validated `auto:8192`
 configuration.
+
+## Single-agent 240K comparison
+
+Using the existing `resumed.json` history and the warmed cache, one normal
+continuation was measured without rebuilding the conversation. On the
+operational four-slot profile (`max-running=4`, `prefill=auto:8192`), the
+request used 240,341 cached tokens and generated 640 tokens. The client
+observed 0.284 s TTFT and 93.45 tok/s; the engine's decode interval reported
+97.2 tok/s. The engine ran the request as a solo window, with no other active
+slot in that request's batch.
+
+The exact installed dedicated profile (`max-running=1`) was then run through
+the controller against the same cache and history. It used 240,341 cached
+tokens and generated 640 tokens. Its engine decode interval reported 97.3
+tok/s. Both profiles reported the same speculative telemetry:
+
+```text
+accepted drafts: 70%
+average draft length (dl): 1.7
+```
+
+The four-slot profile allocates state for four 262,144-token slots, while the
+dedicated profile allocates one. Despite that extra idle-slot capacity, the
+steady single-agent decode difference was 0.1 tok/s, below measurement noise.
+Idle slot allocation therefore does not measurably reduce single-agent
+generation throughput in this configuration.
+
+The dedicated client's end-to-end wall measurement included service-start
+queueing and was not used for the throughput comparison; engine-timed decode
+telemetry is the comparable measure. Both controller runs restored the
+operational `lapilli-swift` service successfully.
