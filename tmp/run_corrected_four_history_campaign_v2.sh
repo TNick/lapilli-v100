@@ -14,8 +14,8 @@ outdir=$root/experiments/swift-v014-four-history-v2
 histories=$outdir/histories.json
 continuations=$outdir/continuations.json
 resumed=$outdir/resumed.json
-unit=llm-v014-swift-4slot-v2
-run_dir=/tmp/agent-exec-swift-v014-four-history-v2
+unit=llm-v014-swift-4slot-v3
+run_dir=/tmp/agent-exec-swift-v014-four-history-v3
 
 mkdir -p "$run_dir" "$outdir"
 
@@ -70,9 +70,6 @@ run_phase() {
 
 start_engine
 run_phase setup
-sudo lxc exec "$container" -- systemctl stop "$unit"
-sleep 3
-start_engine
 run_phase continuation
 sudo lxc exec "$container" -- systemctl stop "$unit"
 sleep 3
