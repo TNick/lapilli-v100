@@ -45,6 +45,9 @@ lxc exec "$container" -- sh -c \
   "printf '%s\\n' '[Service]' 'Environment=LAPILLI_CONFIG=$config' 'Environment=LAPILLI_CONVERSATION_CACHE_DIR=$cache' > '$dropin'"
 lxc exec "$container" -- systemctl daemon-reload
 
+if ! env LLM_MODE_MAINTENANCE_RELEASE=1 /usr/local/sbin/llm-mode.sh maintenance; then
+    exit 1
+fi
 if ! env LLM_MODE_MAINTENANCE_RELEASE=1 /usr/local/sbin/llm-mode.sh lapilli-swift; then
     lxc exec "$container" -- rm -f "$dropin" "$config"
     lxc exec "$container" -- systemctl daemon-reload
