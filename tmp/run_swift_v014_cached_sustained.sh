@@ -56,5 +56,7 @@ test "$ready" -eq 1
 sudo lxc exec "$container" -- bash -lc \
   "export CONTINUATIONS='$source_json' SUSTAINED_SOURCE='$source_json' SUSTAINED='$result' MODEL='lapilli/swift-qwen4-35b-a3b-q8_0-v014-4slot-240k' URL='http://10.60.30.37:8080'; python3 '$test' sustained" \
   >"$run_dir/sustained.log" 2>&1
-test -s "$run_dir/sustained.log"
+sudo lxc exec "$container" -- test -s "$result"
+sudo lxc exec "$container" -- grep -q '"semantic_validated": true' "$result"
+sudo lxc exec "$container" -- grep -q '"overlap_validated": true' "$result"
 printf '%s\n' 'cached-sustained=ok'
