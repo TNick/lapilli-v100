@@ -71,10 +71,10 @@ run_phase() {
 start_engine
 run_phase setup
 run_phase continuation
+run_phase sustained
 sudo lxc exec "$container" -- systemctl stop "$unit"
 sleep 3
 start_engine
 run_phase resume
-run_phase sustained
 sudo lxc exec "$container" -- systemctl stop "$unit"
 printf '%s\n' 'corrected-four-history-campaign=ok'
