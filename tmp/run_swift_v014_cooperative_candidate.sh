@@ -7,7 +7,9 @@ bin=$root/worktrees/swift-v014-cooperative-prefill/bin/basalt
 source=$root/worktrees/lapilli-v014-upgrade
 config=$root/tmp/swift-v014-4slot-240k-pf8192.json
 runner=$root/artifacts/lapilli-v100/bin/run-lapilli.sh
-cache=$root/cache/lapilli-swift-v014-four-slot
+# Reuse the validated four-history checkpoints; keep the operational cache
+# namespace untouched during candidate validation.
+cache=$root/cache/lapilli-swift-v014-four-history-v4
 test=$root/tmp/mixed_four_agent.py
 histories=$root/experiments/swift-v014-four-history-v4/resumed.json
 out=$root/experiments/swift-v014-four-history-v4/mixed-cooperative-candidate.json
