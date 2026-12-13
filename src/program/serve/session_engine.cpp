@@ -1614,7 +1614,9 @@ Flow SessionRequest::read_to(int64_t to) {
                 };
                 pr.yield = &give_way;
             }
-            const auto start = end < text_end ? Clock::now() : Clock::time_point{};
+            // Keep the handoff timestamp for the final chunk too: ready decoding slots may run after the
+            // exclusive read commits, before this request returns to the admission loop.
+            const auto start = Clock::now();
             // beside running slots the chunk reads while their windows go on (read_beside); alone, or a chunk shorter than
             // the model reads beside, it reads at once and the windows run after it
             const bool beside = gs.beside;
@@ -1636,12 +1638,12 @@ Flow SessionRequest::read_to(int64_t to) {
                 resumed_chunk = 0;
                 // a shorter request waits (BYIELD): the read gives way at this chunk's end, its part kept in its slot
                 if (r.ok() && grid > 0 && at < text_end && yield_admission()) return Flow::quit;
-                if (r.ok() && at < text_end && !beside) {
+                if (r.ok() && !beside) {
                     if (!prompt_decode_windows(start, [&] { return rt_.prompt_window_ready(); },
                                                [&] { return rt_.next_batch_window(); })) return Flow::error;
                     if (!rt_.drain_split_pipeline()) return Flow::error;
                     if (runtime_.halted()) { cancelled = true; return Flow::quit; }
-                    continue;   // the synchronized chunk already reported its progress
+                    if (at < text_end) continue;   // the synchronized chunk already reported its progress
                 }
             }
         }
