@@ -56,8 +56,7 @@ def main() -> None:
         details = usage.get("prompt_tokens_details", {}) or {}
         content = result["choices"][0]["message"].get("content", "")
         prior_prompt_tokens = int(
-            tool_history.get("continuation", {}).get("usage", {}).get(
-                "prompt_tokens", 0))
+            tool_history.get("continuation", {}).get("prompt_tokens", 0))
         expected_cached = int(prior_prompt_tokens * 0.99)
         row = {"session": tool_history["session"],
                "prompt_tokens": usage.get("prompt_tokens", 0),
