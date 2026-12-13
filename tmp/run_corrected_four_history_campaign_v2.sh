@@ -7,15 +7,15 @@ bin=$root/worktrees/lapilli-v014-upgrade/bin/basalt
 source=$root/worktrees/lapilli-v014-upgrade
 config=$root/tmp/swift-v014-4slot-240k.json
 runner=$root/artifacts/lapilli-v100/bin/run-lapilli.sh
-cache=$root/cache/lapilli-swift-v014-four-history-v2
+cache=$root/cache/lapilli-swift-v014-four-history-v4
 fixture=$root/experiments/qwen4-multi-agent-preflight-20261213/fixture-240k.jsonl
 test=$root/tmp/four_history_240k_campaign.py
-outdir=$root/experiments/swift-v014-four-history-v2
+outdir=$root/experiments/swift-v014-four-history-v4
 histories=$outdir/histories.json
 continuations=$outdir/continuations.json
 resumed=$outdir/resumed.json
-unit=llm-v014-swift-4slot-v3
-run_dir=/tmp/agent-exec-swift-v014-four-history-v3
+unit=llm-v014-swift-4slot-v4
+run_dir=/tmp/agent-exec-swift-v014-four-history-v4
 
 mkdir -p "$run_dir" "$outdir"
 
