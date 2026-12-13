@@ -39,7 +39,10 @@ def unique_prompt(base: str, index: int) -> tuple[str, tuple[str, ...]]:
     one = len(base) // 3
     prompt = (base[:one] + "\nHistory marker " + markers[0] + ".\n" +
               base[one:2 * one] + "\nHistory marker " + markers[1] + ".\n" +
-              base[2 * one:] + "\nHistory marker " + markers[2] + ".")
+              base[2 * one:] + "\nHistory marker " + markers[2] +
+              ".\n\nValidation instruction: reply with every reference value "
+              "and all three history markers exactly, including their "
+              "agent number.")
     return prompt, markers
 
 
