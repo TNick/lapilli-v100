@@ -18,6 +18,10 @@ compile=$(printf '%s\n' "$compile" | sed \
   -e "s|$source/src/program/serve/session_engine.cpp|$candidate/src/program/serve/session_engine.cpp|g")
 eval "$compile"
 
+# Run generated archive and link commands from the original build directory.
+# Ninja emits their object paths relative to that directory.
+cd "$base"
+
 archive=$(ninja -C "$base" -t commands libserve_shared.a \
   | grep 'rm -f libserve_shared.a' | tail -1)
 archive=$(printf '%s\n' "$archive" | sed \
