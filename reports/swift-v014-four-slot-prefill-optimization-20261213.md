@@ -60,7 +60,7 @@ all changes are published at:
 codex/swift-v014-four-slot-optimization
 ```
 
-Latest commit: `2e631296`.
+Latest operational-branch commit: `29c1407e`.
 
 ## Limitations
 
