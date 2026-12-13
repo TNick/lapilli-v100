@@ -70,3 +70,37 @@ the incumbent production profile. The remaining architectural limitation is
 exclusive layer-split prefill; `prefill=auto:8192` bounds its interference at
 safe synchronized chunk boundaries without making the unsafe concurrent path
 active.
+
+## Cooperative candidate validation
+
+The separate branch `codex/swift-v014-cooperative-prefill` was built without
+rebuilding CUDA objects. The changed serving translation unit was compiled in
+an overlay, then the serving archive and `basalt` were relinked. The candidate
+binary SHA-256 was:
+
+```text
+b40fda3b9758bbf9ce0c7ea1066bee4f369bf374d67a8d7c2f448c0622c572a
+```
+
+The candidate was run through the host controller using the previously
+validated four-history cache namespace. It passed semantic validation,
+four-way decoder completion, tool-result retrieval, cache-hit validation and
+controller restoration:
+
+| Session | Cached tokens | Completion | TTFT (s) | Wall (s) | Max starvation (s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 240,063 | 640 | 49.290 | 75.463 | 12.892 |
+| 2 | 240,063 | 640 | 48.870 | 75.233 | 12.892 |
+| 3 | 240,137 | 640 | 44.190 | 74.309 | 12.894 |
+
+The fourth session appended the tool result with 240,137 cached tokens,
+generated 66 tokens, completed in 20.639 seconds and retrieved its unique
+fact. The result file reported both `semantic_validated=true` and
+`tool_cache_validated=true`. Production was restored with `lapilli-swift`
+healthy after the run.
+
+This bounded run confirms correctness and safe scheduling handoff, but it does
+not establish a raw decode-throughput improvement over the 159.592 tok/s
+baseline. The candidate therefore remains a separately published validation
+branch; the operational profile stays on the validated `auto:8192`
+configuration.
