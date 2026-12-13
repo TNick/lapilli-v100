@@ -42,14 +42,15 @@ def unique_prompt(base: str, index: int) -> tuple[str, tuple[str, ...]]:
     prompt = (base[:one] + "\nHistory marker " + markers[0] + ".\n" +
               base[one:2 * one] + "\nHistory marker " + markers[1] + ".\n" +
               base[2 * one:] + "\nHistory marker " + markers[2] +
-              ".\n\nValidation instruction: reply with every reference value "
-              "and all three history markers exactly, including their "
-              "agent number.")
+              ".\n\nValidation question: extract every uppercase reference label "
+              "and every history marker from this document. Return each "
+              "label exactly, one per line, including the agent number.")
     return prompt, markers
 
 
 def check(result: dict, required: tuple[str, ...], require_cache: bool,
-          min_completion: int = 1, min_cached: int = 0) -> dict:
+          min_completion: int = 1, min_cached: int = 0,
+          forbidden: tuple[str, ...] = ()) -> dict:
     """Perform semantic validation without hardcoded success."""
     choices = result.get("choices") or []
     message = choices[0].get("message", {}) if choices else {}
@@ -61,13 +62,15 @@ def check(result: dict, required: tuple[str, ...], require_cache: bool,
     cached_tokens = int(details.get("cached_tokens", 0))
     finish_reason = choices[0].get("finish_reason") if choices else None
     missing = [item for item in required if item not in content]
+    unexpected = [item for item in forbidden if item in content]
     row = {"prompt_tokens": prompt_tokens,
            "completion_tokens": completion_tokens,
            "cached_tokens": cached_tokens, "missing": missing,
+           "unexpected": unexpected,
            "content": content,
            "prompt_ok": PROMPT_MIN <= prompt_tokens <= PROMPT_MAX,
            "cache_ok": not require_cache or cached_tokens >= min_cached,
-           "content_ok": not missing and bool(content),
+           "content_ok": not missing and not unexpected and bool(content),
            "completion_ok": completion_tokens >= min_completion,
            "finish_reason": finish_reason,
            "finish_ok": finish_reason not in (None, "length")}
@@ -93,7 +96,11 @@ def setup(env: dict[str, str]) -> None:
                 "max_tokens": 96, "temperature": 0,
                 "reasoning_effort": "off", "stream": False}
         result = api_call(url, key, body, "v014-independent-%d" % index)
-        checked = check(result, BASE_FACTS + markers, False)
+        forbidden = tuple("AGENT_%d_%s" % (other, label)
+                          for other in range(1, 5) if other != index
+                          for label in ("BEGIN", "MIDDLE", "END"))
+        checked = check(result, BASE_FACTS + markers, False,
+                        forbidden=forbidden)
         assistant = result["choices"][0]["message"]["content"]
         histories.append({"session": "v014-independent-%d" % index,
                           "messages": body["messages"] +
@@ -119,7 +126,12 @@ def continue_histories(env: dict[str, str], source_path: str,
                                      "reasoning_effort": "off", "stream": False},
                           history["session"])
         expected_cached = max(1, int(history["setup"]["prompt_tokens"] * 0.99))
-        checked = check(result, facts, True, min_cached=expected_cached)
+        current = int(history["session"].rsplit("-", 1)[-1])
+        forbidden = tuple("AGENT_%d_%s" % (other, label)
+                          for other in range(1, 5) if other != current
+                          for label in ("BEGIN", "MIDDLE", "END"))
+        checked = check(result, facts, True, min_cached=expected_cached,
+                        forbidden=forbidden)
         checked["session"] = history["session"]
         return checked
 
@@ -140,8 +152,8 @@ def continuation(env: dict[str, str]) -> None:
     """Verify four same-process cache hits."""
     continue_histories(
         env, env["HISTORIES"], env["CONTINUATIONS"],
-        "Continue this agent conversation. Repeat every reference value and "
-        "all three history markers exactly.",
+        "Extract every uppercase reference label and every history marker from "
+        "the document. Return each exact label one per line.",
     )
 
 
@@ -149,8 +161,8 @@ def resume(env: dict[str, str]) -> None:
     """Verify restoration after restart from the exact previous history."""
     continue_histories(
         env, env["CONTINUATIONS"], env["RESUMED"],
-        "Continue the same conversation with one normal follow-up. Repeat "
-        "every reference value and all three history markers exactly.",
+        "As the next normal turn, extract every uppercase reference label and "
+        "history marker from the document. Return each exact label one per line.",
     )
 
 
