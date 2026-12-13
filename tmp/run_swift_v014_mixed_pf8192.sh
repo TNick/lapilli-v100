@@ -9,6 +9,7 @@ config=$root/tmp/swift-v014-4slot-240k-pf8192.json
 runner=$root/artifacts/lapilli-v100/bin/run-lapilli.sh
 cache=$root/cache/lapilli-swift-v014-four-history-v4
 test=$root/tmp/mixed_four_agent.py
+campaign=$root/tmp/four_history_240k_campaign.py
 histories=$root/experiments/swift-v014-four-history-v4/resumed.json
 result=$root/experiments/swift-v014-four-history-v4/mixed-pf8192.json
 unit=llm-v014-swift-mixed-pf8192
@@ -54,6 +55,7 @@ for _ in $(seq 1 180); do
 done
 test "$ready" -eq 1
 sudo lxc file push /home/tnick/mixed_four_agent.py "$container"$test
+sudo lxc file push /home/tnick/four_history_240k_campaign.py "$container"$campaign
 sudo lxc exec "$container" -- bash -lc \
   "export ROOT='$root' HISTORIES='$histories' OUT='$result' MODEL='lapilli/swift-qwen4-35b-a3b-q8_0-v014-4slot-240k' URL='http://10.60.30.37:8080' PYTHONPATH='$root/tmp'; python3 '$test'" \
   >"$run_dir/mixed.log" 2>&1
