@@ -166,8 +166,11 @@ def stream_one(env: dict[str, str], history: dict) -> dict:
     """Stream a 512-token continuation and record content-event timestamps."""
     messages = history["messages"] + [{
         "role": "user",
-        "content": "Now generate at least 512 numbered lines, items 1 through 512. "
-                   "Do not stop before item 512.",
+        "content": "Continue the engineering task. Write a detailed technical "
+                   "answer describing how to validate four isolated long-context "
+                   "agent sessions, including concrete checks, failure handling, "
+                   "and performance measurements. Produce at least 512 output "
+                   "tokens before finishing.",
     }]
     body = {"model": env["MODEL"], "messages": messages, "max_tokens": 640,
             "temperature": 0, "reasoning_effort": "off", "stream": True,
