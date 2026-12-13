@@ -55,7 +55,7 @@ done
 test "$ready" -eq 1
 sudo lxc file push /home/tnick/mixed_four_agent.py "$container"$test
 sudo lxc exec "$container" -- bash -lc \
-  "export ROOT='$root' HISTORIES='$histories' OUT='$result' MODEL='lapilli/swift-qwen4-35b-a3b-q8_0-v014-4slot-240k-pf8192' URL='http://10.60.30.37:8080' PYTHONPATH='$root/tmp'; python3 '$test'" \
+  "export ROOT='$root' HISTORIES='$histories' OUT='$result' MODEL='lapilli/swift-qwen4-35b-a3b-q8_0-v014-4slot-240k' URL='http://10.60.30.37:8080' PYTHONPATH='$root/tmp'; python3 '$test'" \
   >"$run_dir/mixed.log" 2>&1
 sudo lxc exec "$container" -- test -s "$result"
 sudo lxc exec "$container" -- grep -q '"semantic_validated": true' "$result"

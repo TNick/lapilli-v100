@@ -9,7 +9,7 @@
   },
   "models": [
     {
-      "alias": "lapilli/swift-qwen4-35b-a3b-q8_0-v014-4slot-240k-pf8192",
+      "alias": "lapilli/swift-qwen4-35b-a3b-q8_0-v014-4slot-240k",
       "model": "/opt/llm-v100-alternatives/persist/models/swift-qwen4-q8_0/Swift-Qwen4-35B-A3B-Q8_0-mtp-external.basalt",
       "expert-profile": "/opt/llm-v100-alternatives/persist/worktrees/swift-qwen4-mtp/data/profiles/qwen4exp-40x256.prof",
       "gpu": "0,1",
