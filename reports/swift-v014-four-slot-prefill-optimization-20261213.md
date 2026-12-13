@@ -1,0 +1,72 @@
+# Swift v0.14 Four-Slot Prefill Optimization
+
+## Scope
+
+This bounded comparison used Swift Qwen4 v0.14, the existing external-MTP
+pack, both V100 GPUs in split mode, INT8 KV, `max-context=262144`, four
+slots, and the same four persisted independent histories. No model, context,
+GPU placement, or KV format changed.
+
+The change under test was the existing engine's safe chunk-boundary scheduling
+path with `prefill=auto:8192`, instead of the incumbent automatic prefill
+quantum. The unsafe `beside_` path was not enabled.
+
+## Candidate result
+
+The candidate passed the four-session semantic, cache, overlap, output-length,
+and controller restoration gates.
+
+| Measurement | Result |
+| --- | ---: |
+| Common simultaneous interval | 15.646 s |
+| Aggregate decode throughput | 159.592 tok/s |
+| Slot 1 throughput | 39.626 tok/s |
+| Slot 2 throughput | 40.649 tok/s |
+| Slot 3 throughput | 39.690 tok/s |
+| Slot 4 throughput | 39.626 tok/s |
+| Fairness, minimum/maximum | 0.975 |
+| Completion per slot | 640 tokens |
+| Cached history per slot | 240,063–240,137 tokens |
+
+The candidate also passed the mixed workload in which three agents decode
+while the fourth appends a substantial tool result:
+
+- decode wall time fell from approximately 83.5 s to 74.6 s;
+- mean decode TTFT fell from approximately 52.1 s to 46.7 s;
+- maximum observed starvation fell from approximately 16.27 s to 12.90 s;
+- tool-prefill wall time fell from approximately 17.9 s to 14.9 s;
+- semantic isolation and cache reuse remained valid.
+
+The sustained decode result is effectively equal to the incumbent cached
+result of approximately 160.0 tok/s, so the improvement is primarily bounded
+prefill responsiveness rather than raw decode throughput.
+
+## Operational state
+
+The candidate was run through the host controller and restored successfully.
+The live mode is `lapilli-swift`, the authenticated API is healthy, and the
+incumbent production configuration remains active for immediate rollback.
+
+The selectable candidate configuration is:
+
+```text
+tmp/swift-v014-4slot-240k-pf8192.json
+```
+
+The benchmark and maintenance scripts are in `tmp/`. The source branch and
+all changes are published at:
+
+```text
+codex/swift-v014-four-slot-optimization
+```
+
+Latest commit: `2e631296`.
+
+## Limitations
+
+This was one bounded candidate run, not a three-repetition release campaign.
+The target workload gate passed, but the candidate has not been promoted over
+the incumbent production profile. The remaining architectural limitation is
+exclusive layer-split prefill; `prefill=auto:8192` bounds its interference at
+safe synchronized chunk boundaries without making the unsafe concurrent path
+active.
