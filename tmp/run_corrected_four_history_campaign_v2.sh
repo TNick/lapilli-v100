@@ -13,6 +13,7 @@ test=$root/tmp/four_history_240k_campaign.py
 outdir=$root/experiments/swift-v014-four-history-v2
 histories=$outdir/histories.json
 continuations=$outdir/continuations.json
+resumed=$outdir/resumed.json
 unit=llm-v014-swift-4slot-v2
 run_dir=/tmp/agent-exec-swift-v014-four-history-v2
 
@@ -63,7 +64,7 @@ start_engine() {
 run_phase() {
     phase=$1
     sudo lxc exec "$container" -- bash -lc \
-      "export FIXTURE='$fixture' HISTORIES='$histories' CONTINUATIONS='$continuations' SUSTAINED='$outdir/sustained.json' MODEL='lapilli/swift-qwen4-35b-a3b-q8_0-v014-4slot-240k' URL='http://10.60.30.37:8080'; python3 '$test' '$phase'" \
+      "export FIXTURE='$fixture' HISTORIES='$histories' CONTINUATIONS='$continuations' RESUMED='$resumed' SUSTAINED='$outdir/sustained.json' MODEL='lapilli/swift-qwen4-35b-a3b-q8_0-v014-4slot-240k' URL='http://10.60.30.37:8080'; python3 '$test' '$phase'" \
       >>"$run_dir/$phase.log" 2>&1
 }
 
@@ -73,6 +74,10 @@ sudo lxc exec "$container" -- systemctl stop "$unit"
 sleep 3
 start_engine
 run_phase continuation
+sudo lxc exec "$container" -- systemctl stop "$unit"
+sleep 3
+start_engine
+run_phase resume
 run_phase sustained
 sudo lxc exec "$container" -- systemctl stop "$unit"
 printf '%s\n' 'corrected-four-history-campaign=ok'

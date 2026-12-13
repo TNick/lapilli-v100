@@ -95,17 +95,17 @@ def setup(env: dict[str, str]) -> None:
     output.write_text(json.dumps({"histories": histories}, indent=2) + "\n")
 
 
-def continuation(env: dict[str, str]) -> None:
-    """Verify cache restoration with four normal conversation continuations."""
-    source = json.loads(Path(env["HISTORIES"]).read_text())["histories"]
+def continue_histories(env: dict[str, str], source_path: str,
+                       output_path: str, prompt: str) -> None:
+    """Verify cache reuse with exact prior messages and one appended turn."""
+    source = json.loads(Path(source_path).read_text())["histories"]
     url, key, model = env["URL"], env["KEY"], env["MODEL"]
 
     def run(history: dict) -> dict:
         facts = BASE_FACTS + tuple(history["markers"])
         messages = history["messages"] + [{
             "role": "user",
-            "content": "Continue this agent conversation. Repeat every reference "
-                       "value and marker exactly.",
+            "content": prompt,
         }]
         result = api_call(url, key, {"model": model, "messages": messages,
                                      "max_tokens": 96, "temperature": 0,
@@ -120,13 +120,30 @@ def continuation(env: dict[str, str]) -> None:
     updated = []
     for history, row in zip(source, rows):
         updated.append({**history, "messages": history["messages"] + [
-            {"role": "user", "content": "Continue this agent conversation. "
-             "Repeat every reference value and marker exactly."},
+            {"role": "user", "content": prompt},
             {"role": "assistant", "content": row["content"]},
         ], "continuation": row})
-    Path(env["CONTINUATIONS"]).write_text(json.dumps(
+    Path(output_path).write_text(json.dumps(
         {"semantic_validated": all(r["semantic_validated"] for r in rows),
          "histories": updated, "rows": rows}, indent=2) + "\n")
+
+
+def continuation(env: dict[str, str]) -> None:
+    """Verify four same-process cache hits."""
+    continue_histories(
+        env, env["HISTORIES"], env["CONTINUATIONS"],
+        "Continue this agent conversation. Repeat every reference value and "
+        "all three history markers exactly.",
+    )
+
+
+def resume(env: dict[str, str]) -> None:
+    """Verify restoration after restart from the exact previous history."""
+    continue_histories(
+        env, env["CONTINUATIONS"], env["RESUMED"],
+        "Continue the same conversation with one normal follow-up. Repeat "
+        "every reference value and all three history markers exactly.",
+    )
 
 
 def stream_one(env: dict[str, str], history: dict) -> dict:
@@ -182,7 +199,7 @@ def stream_one(env: dict[str, str], history: dict) -> dict:
 
 def sustained(env: dict[str, str]) -> None:
     """Measure common-interval aggregate throughput and fairness."""
-    histories = json.loads(Path(env["CONTINUATIONS"]).read_text())["histories"]
+    histories = json.loads(Path(env["RESUMED"]).read_text())["histories"]
     started = time.monotonic()
     with ThreadPoolExecutor(max_workers=4) as executor:
         rows = list(executor.map(lambda h: stream_one(env, h), histories))
@@ -210,7 +227,8 @@ def main() -> None:
     env = dict(os.environ)
     env["KEY"] = Path("/etc/llm-lapilli/api-key").read_text().strip()
     phase = sys.argv[1]
-    {"setup": setup, "continuation": continuation, "sustained": sustained}[phase](env)
+    {"setup": setup, "continuation": continuation, "resume": resume,
+     "sustained": sustained}[phase](env)
 
 
 if __name__ == "__main__":
