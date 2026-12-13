@@ -84,8 +84,15 @@ def main() -> None:
             history, launch_barrier, ready_event)
                    for history, ready_event in zip(decode_histories,
                                                    ready_events)]
-        if not all(event.wait(180) for event in ready_events):
-            raise RuntimeError("three decoder sessions did not reach 64 tokens")
+        deadline = time.monotonic() + 180
+        while not all(event.is_set() for event in ready_events):
+            for future in futures:
+                if future.done():
+                    future.result()
+            if time.monotonic() >= deadline:
+                raise RuntimeError(
+                    "three decoder sessions did not reach 64 tokens")
+            time.sleep(0.1)
         tool_future = executor.submit(run_tool)
         rows = [future.result() for future in futures]
         tool = tool_future.result()
