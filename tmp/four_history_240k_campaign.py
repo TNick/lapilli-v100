@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import sys
 import time
 import urllib.request
@@ -162,7 +163,8 @@ def resume(env: dict[str, str]) -> None:
     )
 
 
-def stream_one(env: dict[str, str], history: dict) -> dict:
+def stream_one(env: dict[str, str], history: dict, launch_barrier=None,
+               ready_event=None) -> dict:
     """Stream a 512-token continuation and record content-event timestamps."""
     messages = history["messages"] + [{
         "role": "user",
@@ -184,6 +186,8 @@ def stream_one(env: dict[str, str], history: dict) -> dict:
                  "x-session-conversations": "1"},
         method="POST",
     )
+    if launch_barrier is not None:
+        launch_barrier.wait(timeout=120)
     started = time.monotonic_ns()
     first = None
     arrivals = []
@@ -209,6 +213,8 @@ def stream_one(env: dict[str, str], history: dict) -> dict:
                 saw_logprobs = True
                 arrivals.append({"t_ns": now, "tokens": token_count,
                                  "text": text})
+                if ready_event is not None and output_tokens >= 64:
+                    ready_event.set()
             if event.get("usage"):
                 usage = event["usage"]
     ended = (time.monotonic_ns() - started) / 1e9
@@ -235,9 +241,12 @@ def sustained(env: dict[str, str]) -> None:
     """Measure common-interval aggregate throughput and fairness."""
     histories = json.loads(Path(env.get("SUSTAINED_SOURCE",
                                        env["CONTINUATIONS"])).read_text())["histories"]
+    launch_barrier = threading.Barrier(len(histories))
     started = time.monotonic()
     with ThreadPoolExecutor(max_workers=4) as executor:
-        rows = list(executor.map(lambda h: stream_one(env, h), histories))
+        futures = [executor.submit(stream_one, env, history, launch_barrier)
+                   for history in histories]
+        rows = [future.result() for future in futures]
     first_common = max(row["arrival_events"][0]["t_ns"] for row in rows)
     last_common = min(row["arrival_events"][-1]["t_ns"] for row in rows)
     duration = (last_common - first_common) / 1e9
@@ -251,16 +260,23 @@ def sustained(env: dict[str, str]) -> None:
                                        "common_interval_tokens": counts,
                                        "sessions": rows}))
     aggregate = sum(counts) / duration
-    rates = [row["completion_tokens"] / row["wall_s"] for row in rows]
-    result = {"semantic_validated": all(row["completion_tokens"] >= 512
-                                        for row in rows),
+    common_rates = [count / duration for count in counts]
+    completion_rates = [row["completion_tokens"] / row["wall_s"]
+                        for row in rows]
+    history_semantic_validated = all(
+        history.get("continuation", {}).get("semantic_validated", False)
+        for history in histories)
+    result = {"semantic_validated": history_semantic_validated,
+              "output_length_validated": all(
+                  row["completion_tokens"] >= 512 for row in rows),
+              "semantic_validation_source": "continuation-history",
               "overlap_validated": True,
               "elapsed_s": time.monotonic() - started,
               "common_interval_s": duration, "common_interval_tokens": counts,
               "aggregate_common_interval_tps": aggregate,
-              "slot_common_interval_tps": [count / duration for count in counts],
-              "slot_completion_tps": rates,
-              "fairness_min_over_max": min(rates) / max(rates),
+              "slot_common_interval_tps": common_rates,
+              "slot_completion_tps": completion_rates,
+              "fairness_min_over_max": min(common_rates) / max(common_rates),
               "sessions": rows}
     Path(env["SUSTAINED"]).write_text(json.dumps(result, indent=2) + "\n")
 

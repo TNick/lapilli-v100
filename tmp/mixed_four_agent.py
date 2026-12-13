@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -54,24 +55,37 @@ def main() -> None:
         usage = result.get("usage", {})
         details = usage.get("prompt_tokens_details", {}) or {}
         content = result["choices"][0]["message"].get("content", "")
+        prior_prompt_tokens = int(
+            tool_history.get("continuation", {}).get("usage", {}).get(
+                "prompt_tokens", 0))
+        expected_cached = int(prior_prompt_tokens * 0.99)
         row = {"session": tool_history["session"],
                "prompt_tokens": usage.get("prompt_tokens", 0),
                "cached_tokens": details.get("cached_tokens", 0),
                "completion_tokens": usage.get("completion_tokens", 0),
-               "ttft_s": (ended - started) / 1e9,
+               "wall_s": (ended - started) / 1e9,
+               "expected_cached_tokens": expected_cached,
                "tool_fact": tool_fact in content,
                "content": content}
-        if row["prompt_tokens"] >= 262144 or row["cached_tokens"] < 230000:
+        if (row["prompt_tokens"] >= 262144 or
+                row["cached_tokens"] < expected_cached):
             raise RuntimeError(json.dumps(row))
         if not row["tool_fact"]:
             raise RuntimeError(json.dumps(row))
         return row
 
     decode_histories = histories[:3]
+    ready_events = [threading.Event() for _ in decode_histories]
+    launch_barrier = threading.Barrier(len(decode_histories))
     with ThreadPoolExecutor(max_workers=4) as executor:
-        futures = [executor.submit(stream_one, {
-            **os.environ, "KEY": key, "SUSTAINED": str(root / "unused")}, h)
-                   for h in decode_histories]
+        futures = [executor.submit(
+            stream_one,
+            {**os.environ, "KEY": key, "SUSTAINED": str(root / "unused")},
+            history, launch_barrier, ready_event)
+                   for history, ready_event in zip(decode_histories,
+                                                   ready_events)]
+        if not all(event.wait(180) for event in ready_events):
+            raise RuntimeError("three decoder sessions did not reach 64 tokens")
         tool_future = executor.submit(run_tool)
         rows = [future.result() for future in futures]
         tool = tool_future.result()
@@ -79,7 +93,10 @@ def main() -> None:
                   row["completion_tokens"] >= 512 for row in rows) and
               tool["tool_fact"],
               "decode_sessions": rows, "tool_session": tool,
-              "tool_prompt_tokens": body["messages"][-1]["content"].count("\n")}
+              "tool_prompt_tokens": tool["prompt_tokens"],
+              "tool_cache_validated": tool["cached_tokens"] >= tool[
+                  "expected_cached_tokens"],
+              "launch_barrier": "three-decoders-before-tool"}
     Path(os.environ["OUT"]).write_text(json.dumps(result, indent=2) + "\n")
 
 

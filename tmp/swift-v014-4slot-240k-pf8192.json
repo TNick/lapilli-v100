@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "engine": {
+    "conversation-cache-disk-mib": 32768,
+    "ram-reserve-mib": 8192,
+    "spec": 2,
+    "kv-resident": 65536,
+    "prefill": "auto:8192"
+  },
+  "models": [
+    {
+      "alias": "lapilli/swift-qwen4-35b-a3b-q8_0-v014-4slot-240k-pf8192",
+      "model": "/opt/llm-v100-alternatives/persist/models/swift-qwen4-q8_0/Swift-Qwen4-35B-A3B-Q8_0-mtp-external.basalt",
+      "expert-profile": "/opt/llm-v100-alternatives/persist/worktrees/swift-qwen4-mtp/data/profiles/qwen4exp-40x256.prof",
+      "gpu": "0,1",
+      "gpu-mode": "split",
+      "kv": "int8",
+      "max-context": 262144,
+      "max-running": 4,
+      "fit-max-tokens": true
+    }
+  ],
+  "server": {
+    "host": "10.60.30.37",
+    "port": 8080,
+    "allowed-host": ["10.60.30.37", "llm-strata.advaita.ro", "llm-vllm.advaita.ro"],
+    "max-payload-mib": 64
+  }
+}
