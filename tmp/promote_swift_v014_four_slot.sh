@@ -10,14 +10,13 @@ rollback=/etc/llm-lapilli/rollback/swift-four-slot-$stamp
 
 test "$(id -u)" -eq 0
 test -r /home/tnick/swift-v014-4slot-240k-pf8192.json
-mkdir -p "$rollback"
-cp -a /etc/systemd/system/llm-lapilli-swift.service \
+lxc exec "$container" -- install -d -m 0700 -o root -g root "$rollback"
+lxc exec "$container" -- cp -a /etc/systemd/system/llm-lapilli-swift.service \
   "$rollback/llm-lapilli-swift.service"
-cp -a /etc/llm-lapilli/swift-qwen4-q8-external-mtp-256k.json \
+lxc exec "$container" -- cp -a /etc/llm-lapilli/swift-qwen4-q8-external-mtp-256k.json \
   "$rollback/swift-qwen4-q8-external-mtp-256k.json"
-if [ -e "$dropin" ]; then
-    cp -a "$dropin" "$rollback/10-four-slot.conf"
-fi
+lxc exec "$container" -- sh -c \
+  "if [ -e '$dropin' ]; then cp -a '$dropin' '$rollback/10-four-slot.conf'; fi"
 
 lxc file push /home/tnick/swift-v014-4slot-240k-pf8192.json \
   "$container"/tmp/swift-v014-4slot-240k-pf8192.json
