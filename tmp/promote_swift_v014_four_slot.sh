@@ -18,6 +18,7 @@ lxc exec "$container" -- cp -a /etc/llm-lapilli/swift-qwen4-q8-external-mtp-256k
 lxc exec "$container" -- sh -c \
   "if [ -e '$dropin' ]; then cp -a '$dropin' '$rollback/10-four-slot.conf'; fi"
 
+lxc exec "$container" -- rm -f /tmp/swift-v014-4slot-240k-pf8192.json
 lxc file push /home/tnick/swift-v014-4slot-240k-pf8192.json \
   "$container"/tmp/swift-v014-4slot-240k-pf8192.json
 lxc exec "$container" -- install -m 0644 \
