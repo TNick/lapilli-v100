@@ -214,7 +214,8 @@ def stream_one(env: dict[str, str], history: dict) -> dict:
     gaps = [(b["t_ns"] - a["t_ns"]) / 1e9
             for a, b in zip(arrivals, arrivals[1:])]
     row = {"session": history["session"], "usage": usage,
-           "cached_tokens": cached, "ttft_s": first,
+           "cached_tokens": cached,
+           "ttft_s": (first - started) / 1e9 if first is not None else None,
            "wall_s": ended, "arrival_events": arrivals,
            "max_starvation_s": max(gaps or [0]),
            "completion_tokens": completion,
@@ -229,7 +230,8 @@ def stream_one(env: dict[str, str], history: dict) -> dict:
 
 def sustained(env: dict[str, str]) -> None:
     """Measure common-interval aggregate throughput and fairness."""
-    histories = json.loads(Path(env["CONTINUATIONS"]).read_text())["histories"]
+    histories = json.loads(Path(env.get("SUSTAINED_SOURCE",
+                                       env["CONTINUATIONS"])).read_text())["histories"]
     started = time.monotonic()
     with ThreadPoolExecutor(max_workers=4) as executor:
         rows = list(executor.map(lambda h: stream_one(env, h), histories))
